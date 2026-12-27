@@ -1,3 +1,4 @@
+import { Guides } from "./GuidesView";
 import { progress } from "./progress";
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
@@ -96,21 +97,25 @@ function App() {
           </a>
         ))}
       </nav>
-      {current.id !== "agenda" && (
-        <section
-          aria-live="polite"
-          className="rounded-3xl bg-white text-center px-5 py-12"
-        >
-          <Icon
-            aria-hidden="true"
-            size={42}
-            className="mx-auto text-teal-700"
-          />
-          <h1 className="text-2xl font-semibold mt-5">{current.title}</h1>
-          <p className="mt-2 text-slate-600">
-            Todavía no hay contenido en este apartado.
-          </p>
-        </section>
+      {current.id === "guias" ? (
+        <Guides />
+      ) : (
+        current.id !== "agenda" && (
+          <section
+            aria-live="polite"
+            className="rounded-3xl bg-white text-center px-5 py-12"
+          >
+            <Icon
+              aria-hidden="true"
+              size={42}
+              className="mx-auto text-teal-700"
+            />
+            <h1 className="text-2xl font-semibold mt-5">{current.title}</h1>
+            <p className="mt-2 text-slate-600">
+              Todavía no hay contenido en este apartado.
+            </p>
+          </section>
+        )
       )}
       <div hidden={current.id !== "agenda"}>
         <section className="bg-[#103c40] text-white rounded-3xl p-7 flex justify-between items-center">
