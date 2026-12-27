@@ -1,3 +1,4 @@
+import { CommonTests } from "./CommonTests";
 import { CommonTopics } from "./CommonTopicsView";
 import { Guides } from "./GuidesView";
 import { progress } from "./progress";
@@ -103,6 +104,8 @@ function App() {
       </nav>
       {current.id === "guias" ? (
         <Guides />
+      ) : current.id === "test" ? (
+        <CommonTests />
       ) : current.id === "resumenes" ? (
         <CommonTopics />
       ) : (

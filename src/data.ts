@@ -20,7 +20,7 @@ const url = configuredUrl || "https://dvektrgbzwdaisayiede.supabase.co";
 const key = configuredUrl
   ? configuredKey
   : "sb_publishable_kO9gMTgTA8bunvchGZXq3A_PRTvUwLF";
-const cloud =
+export const cloud =
   url && key
     ? import("@supabase/supabase-js").then(({ createClient }) =>
         createClient(url, key, {

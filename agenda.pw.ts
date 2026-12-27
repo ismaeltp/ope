@@ -51,7 +51,7 @@ test("biblioteca de guías por bloques", async ({ page }) => {
   await expect(page.getByRole("status")).toContainText("0 referencias");
   await page.getByText("Ver todos los bloques").click();
   await expect(page.locator("details:has(> ul)")).toHaveCount(20);
-  await expect(page.locator("li details")).toHaveCount(186);
+  await expect(page.locator("li > details")).toHaveCount(186);
   await search.fill("endocarditis");
   const toggle = page
     .locator("summary")
@@ -98,7 +98,35 @@ test("publicaciones de endocarditis y traducción separadas del resumen", async 
     .filter({ hasText: "AHA 2026" })
     .filter({ hasText: "Endocarditis infecciosa" });
   await aha.getByText("Ver publicación", { exact: true }).click();
+  await aha.getByText("Con traductor").click();
+  await expect(esc.getByText("Con traductor")).toHaveCount(0);
   await expect(
-    aha.getByRole("link", { name: "Traducir página al castellano" }),
+    aha.getByRole("link", { name: /Traducir página al castellano/ }),
   ).toHaveAttribute("href", /tl=es.*1466/);
+});
+test("lector de texto abierto y persistencia con traductor simulado", async ({
+  page,
+}) => {
+  await page.addInitScript(() =>
+    Object.defineProperty(window, "Translator", {
+      value: {
+        create: async () => ({
+          translate: async (text: string) => "Prueba " + text,
+          destroy() {},
+        }),
+      },
+    }),
+  );
+  await page.goto("http://127.0.0.1:4173/ope/#/guias");
+  async function openReader() {
+    await page.getByRole("searchbox").fill("edema cerebral NCS");
+    await page.getByText("Ver publicación", { exact: true }).click();
+    await page.getByText("Con traductor", { exact: true }).click();
+  }
+  await openReader();
+  await page.getByText("Traducir texto principal", { exact: true }).click();
+  await expect(page.getByText("Borrar traducción")).toBeVisible();
+  await page.reload();
+  await openReader();
+  await expect(page.getByText("Borrar traducción")).toBeVisible();
 });

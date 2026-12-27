@@ -1,3 +1,4 @@
+import { TranslatorView } from "./TranslatorView";
 import { ArrowUpRight, ChevronDown, FileText } from "lucide-react";
 
 const labels = {
@@ -55,31 +56,9 @@ export function PublicationView({ entry }: { entry: Entry }) {
             <ArrowUpRight size={16} aria-hidden="true" />
           </a>
           {!spanish && (
-            <a
-              className="inline-flex items-center gap-2 rounded-xl border border-teal-700 text-teal-800 p-3 font-semibold"
-              href={translation}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              {pdf ? "Traducir documento" : "Traducir página al castellano"}
-              <ArrowUpRight size={16} aria-hidden="true" />
-            </a>
+            <TranslatorView url={href} translation={translation} pdf={pdf} />
           )}
         </div>
-        {pdf && (
-          <p className="mb-2">
-            En un ordenador, descarga el PDF y súbelo a Google Traductor si
-            tienes permiso. Límite de 10 MB y 300 páginas.
-          </p>
-        )}
-        {!spanish && (
-          <p className="text-slate-600">
-            La traducción automática de Google puede contener errores. Contrasta
-            dosis, cifras y recomendaciones con el original.{" "}
-            {!pdf &&
-              "Solo traduce el contenido accesible de la página. Si la editorial bloquea la traducción, prueba la opción de traducir del navegador en el original."}
-          </p>
-        )}
       </div>
     </details>
   );
