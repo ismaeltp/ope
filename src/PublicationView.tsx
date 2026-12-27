@@ -21,10 +21,6 @@ export function PublicationView({ entry }: { entry: Entry }) {
   const { kind, href = entry.url } = entry.publication;
   const spanish = kind === "sec" || kind === "es";
   const pdf = kind === "pdf";
-  const translation = pdf
-    ? "https://translate.google.com/?sl=auto&tl=es&op=docs"
-    : "https://translate.google.com/translate?sl=auto&tl=es&u=" +
-      encodeURIComponent(href);
   return (
     <details className="mx-4 mb-4 rounded-xl bg-slate-50 text-slate-800">
       <summary className="flex items-center cursor-pointer gap-2 p-3 text-sm font-semibold list-none rounded-xl">
@@ -55,9 +51,7 @@ export function PublicationView({ entry }: { entry: Entry }) {
                   : "Abrir original"}
             <ArrowUpRight size={16} aria-hidden="true" />
           </a>
-          {!spanish && (
-            <TranslatorView url={href} translation={translation} pdf={pdf} />
-          )}
+          {!spanish && <TranslatorView url={href} />}
         </div>
       </div>
     </details>

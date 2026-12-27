@@ -15,41 +15,10 @@ export function translationFor(url: string) {
   const id = url.match(/PMC\d+/)?.[0];
   return id ? files["./reading/" + id + ".json"] : undefined;
 }
-export function TranslatorView({
-  url,
-  translation,
-  pdf,
-}: {
-  url: string;
-  translation: string;
-  pdf: boolean;
-}) {
+export function TranslatorView({ url }: { url: string }) {
   const load = translationFor(url);
   const [active, setActive] = useState(false);
-  if (!load)
-    return pdf ? (
-      <p className="text-slate-600">
-        PDF original sin traducción integrada disponible.
-      </p>
-    ) : (
-      <div>
-        <a
-          href={translation}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="inline-flex items-center gap-2 p-3 border rounded-xl font-semibold text-teal-800"
-        >
-          <Languages size={18} aria-hidden="true" />
-          Con traductor
-          <span className="sr-only"> · Traducir página al castellano</span>
-        </a>
-        <p className="mt-2 text-slate-600">
-          Google Traductor externo. Solo puede traducir la página accesible, que
-          puede ser una ficha o requerir suscripción. Verifica los datos en el
-          original.
-        </p>
-      </div>
-    );
+  if (!load) return null;
   return (
     <details
       onToggle={(e) => setActive(e.currentTarget.open)}

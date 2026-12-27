@@ -100,9 +100,10 @@ test("publicaciones de endocarditis y traducción separadas del resumen", async 
   await aha.getByText("Ver publicación", { exact: true }).click();
 
   await expect(esc.getByText("Con traductor")).toHaveCount(0);
+  await expect(aha.getByText("Con traductor")).toHaveCount(0);
   await expect(
-    aha.getByRole("link", { name: /Traducir página al castellano/ }),
-  ).toHaveAttribute("href", /tl=es.*1466/);
+    aha.getByRole("link", { name: "Abrir original" }),
+  ).toHaveAttribute("href", /1466$/);
 });
 test("lectura integrada en castellano sin red ni traductor del navegador", async ({
   page,
