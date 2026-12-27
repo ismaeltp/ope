@@ -1,27 +1,38 @@
 import { useEffect, useRef, useState } from "react";
-import {specificExam} from "./specificExam";
+import { specificExam } from "./specificExam";
 import { cloud } from "./data";
 import { exam, score, type Question } from "./questions";
 
 type Result = { exam: number; correct: number; wrong: number; updated: number };
 type Results = Record<number, Result>;
-export function CommonTests({specific=false}:{specific?:boolean}){
-const key = specific?"ope-specific-scores-v1":"ope-common-scores-v1";
-const table=specific?"specific_exam_scores":"common_exam_scores"
-const total=specific?20:50
-const size=specific?50:20
-const [retrying,setRetrying]=useState(false)
-const [original,setOriginal]=useState<Question[]>([])
-const grade = (correct: number) =>
-  (10*correct / size).toLocaleString("es-ES") + " / 10";
-const title = (id: number) => (id ? "Examen " + id : "Examen aleatorio");
-function read(): Results {
-  try {
-    return JSON.parse(localStorage.getItem(key) || "{}") ?? {};
-  } catch {
-    return {};
-  }
+function summary({ correct, wrong }: Pick<Result, "correct" | "wrong">) {
+  return (
+    correct +
+    " " +
+    (correct === 1 ? "acierto" : "aciertos") +
+    " · " +
+    wrong +
+    " " +
+    (wrong === 1 ? "fallo" : "fallos")
+  );
 }
+export function CommonTests({ specific = false }: { specific?: boolean }) {
+  const key = specific ? "ope-specific-scores-v1" : "ope-common-scores-v1";
+  const table = specific ? "specific_exam_scores" : "common_exam_scores";
+  const total = specific ? 20 : 50;
+  const size = specific ? 50 : 20;
+  const [retrying, setRetrying] = useState(false);
+  const [original, setOriginal] = useState<Question[]>([]);
+  const grade = (correct: number) =>
+    ((10 * correct) / size).toLocaleString("es-ES") + " / 10";
+  const title = (id: number) => (id ? "Examen " + id : "Examen aleatorio");
+  function read(): Results {
+    try {
+      return JSON.parse(localStorage.getItem(key) || "{}") ?? {};
+    } catch {
+      return {};
+    }
+  }
 
   const [results, setResults] = useState(read);
   const [status, setStatus] = useState("");
@@ -44,9 +55,7 @@ function read(): Results {
       setStatus("Sincronizando…");
       const client = await cloud;
       if (!client) throw Error();
-      const { data, error } = await client
-        .from(table)
-        .select("*");
+      const { data, error } = await client.from(table).select("*");
       if (error) throw error;
       const local = read();
       const remote: Results = Object.fromEntries(
@@ -62,9 +71,7 @@ function read(): Results {
         (row) => row.updated > (remote[row.exam]?.updated ?? 0),
       );
       if (changes.length) {
-        const { error } = await client
-          .from(table)
-          .upsert(changes);
+        const { error } = await client.from(table).upsert(changes);
         if (error) throw error;
       }
       setStatus("Notas sincronizadas");
@@ -90,10 +97,13 @@ function read(): Results {
   }, []);
   function reset(number?: number) {
     setId(number ?? 0);
-    const list=number===undefined?[]:(specific?specificExam:exam)(number?number-1:null)
-setOriginal(list)
-setRetrying(false)
-setItems(list)
+    const list =
+      number === undefined
+        ? []
+        : (specific ? specificExam : exam)(number ? number - 1 : null);
+    setOriginal(list);
+    setRetrying(false);
+    setItems(list);
     setAnswers({});
     setFinished(false);
     setConfirm(false);
@@ -105,7 +115,11 @@ setItems(list)
       setConfirm(true);
       return;
     }
-    if(retrying){setFinished(true);top.current?.scrollIntoView();return}
+    if (retrying) {
+      setFinished(true);
+      top.current?.scrollIntoView();
+      return;
+    }
     const updated = {
       ...read(),
       [id]: { exam: id, correct, wrong, updated: Date.now() },
@@ -127,34 +141,53 @@ setItems(list)
       <header className="rounded-3xl bg-[#103c40] text-white p-6">
         <p className="text-teal-200 text-sm">MEDICINA INTENSIVA · SAS</p>
         <h1 className="text-2xl font-semibold my-2">
-          {items.length ? retrying?"Repaso de fallos":title(id) : specific?"Test de temario específico":"Test de temario común"}
+          {items.length
+            ? retrying
+              ? "Repaso de fallos"
+              : title(id)
+            : specific
+              ? "Test de temario específico"
+              : "Test de temario común"}
         </h1>
         {finished ? (
           <div role="status">
-            <p className="text-3xl font-semibold">{retrying?(10*correct/items.length).toLocaleString("es-ES",{maximumFractionDigits:2})+" / 10":grade(correct)}</p>
+            <p className="text-3xl font-semibold">
+              {retrying
+                ? ((10 * correct) / items.length).toLocaleString("es-ES", {
+                    maximumFractionDigits: 2,
+                  }) + " / 10"
+                : grade(correct)}
+            </p>
             <p>
-              {correct} aciertos · {wrong} fallos · {blank} en blanco
+              {summary({ correct, wrong })} · {blank} en blanco
             </p>
           </div>
         ) : items.length ? (
-          <p>{items.length} preguntas · Una respuesta por pregunta</p>
+          <p>
+            {items.length} {items.length === 1 ? "pregunta" : "preguntas"} · Una
+            respuesta por pregunta
+          </p>
         ) : (
           <>
-            <p>1.000 preguntas · {size} por examen{!specific&&" · 2 por tema"}</p>
+            <p>
+              1.000 preguntas · {size} por examen{!specific && " · 2 por tema"}
+            </p>
             <progress
               className="w-full accent-teal-300 mt-4"
               value={count}
               max={total}
             />
-            <p>{count} de {total} exámenes completados</p>
+            <p>
+              {count} de {total} exámenes completados
+            </p>
           </>
         )}
       </header>
-      {(!items.length || (finished&&!retrying)) && (
+      {(!items.length || (finished && !retrying)) && (
         <p className="text-sm">
           Progreso compartido sin cuenta. Se guarda la última nota de cada
-          examen. Cada acierto suma {specific?"0,2":"0,5"} puntos. Los errores y las preguntas en
-          blanco no restan.
+          examen. Cada acierto suma {specific ? "0,2" : "0,5"} puntos. Los
+          errores y las preguntas en blanco no restan.
           <span className="block text-teal-800 mt-1">{status}</span>
         </p>
       )}
@@ -190,10 +223,7 @@ setItems(list)
                       <span className="text-teal-700 text-sm">
                         ✓ Hecho · {grade(results[n].correct)}
                       </span>
-                      <small>
-                        {results[n].correct} aciertos · {results[n].wrong}{" "}
-                        fallos
-                      </small>
+                      <small>{summary(results[n])}</small>
                     </>
                   ) : (
                     <span className="text-slate-500 text-sm">Pendiente</span>
@@ -201,14 +231,23 @@ setItems(list)
                 </button>
               ))}
           </div>
-          {specific?<p className="text-sm">Material de práctica independiente. Los casos se retoman con preguntas distintas. Revisa las fuentes de la corrección. El repaso de fallos no cambia la nota.</p>:<p className="text-sm">
-            Simulacros de práctica independientes. Algunos conceptos se repasan
-            en ambos sentidos. Consulta las fuentes de los{" "}
-            <a className="underline" href="#/resumenes">
-              resúmenes
-            </a>{" "}
-            para tu convocatoria.
-          </p>}
+          {specific ? (
+            <p className="text-sm">
+              Simulacros de práctica independientes. Cada examen combina 40
+              preguntas de casos y 10 de cálculo. Los casos se retoman cada
+              cuatro exámenes con un objetivo distinto. El repaso de fallos no
+              cambia la nota.
+            </p>
+          ) : (
+            <p className="text-sm">
+              Simulacros de práctica independientes. Algunos conceptos se
+              repasan en ambos sentidos. Consulta las fuentes de los{" "}
+              <a className="underline" href="#/resumenes">
+                resúmenes
+              </a>{" "}
+              para tu convocatoria.
+            </p>
+          )}
         </>
       ) : (
         <>
@@ -217,12 +256,42 @@ setItems(list)
               <button className="add" onClick={() => reset()}>
                 Ver exámenes
               </button>
-              <button onClick={() => {setItems(original);setAnswers({});setRetrying(false);setFinished(false);setConfirm(false);top.current?.scrollIntoView()}}>Repetir examen</button>
-{specific&&wrong>0&&<button onClick={()=>{setItems(items.filter((q,i)=>answers[i]&&answers[i]!==q.answer));setRetrying(true);setAnswers({});setConfirm(false);setFinished(false);top.current?.scrollIntoView()}}>Repasar fallos ({wrong})</button>}
+              <button
+                onClick={() => {
+                  setItems(original);
+                  setAnswers({});
+                  setRetrying(false);
+                  setFinished(false);
+                  setConfirm(false);
+                  top.current?.scrollIntoView();
+                }}
+              >
+                Repetir examen
+              </button>
+              {specific && wrong > 0 && (
+                <button
+                  onClick={() => {
+                    setItems(
+                      items.filter(
+                        (q, i) => answers[i] && answers[i] !== q.answer,
+                      ),
+                    );
+                    setRetrying(true);
+                    setAnswers({});
+                    setConfirm(false);
+                    setFinished(false);
+                    top.current?.scrollIntoView();
+                  }}
+                >
+                  Repasar fallos ({wrong})
+                </button>
+              )}
             </div>
           ) : (
             <div className="sticky top-0 bg-[#f5f7f6] py-2 flex items-center justify-between z-10">
-              <span>{items.length - blank} de {items.length} respondidas</span>
+              <span>
+                {items.length - blank} de {items.length} respondidas
+              </span>
               <button
                 onClick={() => {
                   if (
@@ -243,7 +312,8 @@ setItems(list)
               aria-label={"Pregunta " + (i + 1)}
             >
               <p className="text-sm text-teal-700">
-                {i + 1} / {items.length} · {specific?"":"Tema "}{q.topic}
+                {i + 1} / {items.length} · {specific ? "" : "Tema "}
+                {q.topic}
               </p>
               <p className="font-semibold">{q.prompt}</p>
               {q.options.map((option) => {
@@ -288,8 +358,19 @@ setItems(list)
                       ? "Acierto"
                       : "Fallo"}{" "}
                   · Correcta: {q.answer}
-{q.explanation&&<span className="block my-2">{q.explanation}</span>}
-{q.reference&&<a href={q.reference.url} target="_blank" rel="noopener noreferrer" className="underline text-teal-800">{q.reference.source} · {q.reference.title} ↗</a>}
+                  {q.explanation && (
+                    <span className="block my-2">{q.explanation}</span>
+                  )}
+                  {q.reference && (
+                    <a
+                      href={q.reference.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="underline text-teal-800"
+                    >
+                      {q.reference.source} · {q.reference.title} ↗
+                    </a>
+                  )}
                 </p>
               ) : (
                 answers[i] && (
@@ -313,8 +394,10 @@ setItems(list)
             <>
               {confirm && (
                 <p>
-                  Quedan {blank} preguntas en blanco. Puedes responderlas o
-                  confirmar la entrega.
+                  {blank === 1
+                    ? "Queda 1 pregunta en blanco."
+                    : "Quedan " + blank + " preguntas en blanco."}{" "}
+                  Puedes revisar el examen o confirmar la entrega.
                 </p>
               )}
               <button className="add w-full justify-center" onClick={finish}>
