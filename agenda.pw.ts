@@ -98,35 +98,32 @@ test("publicaciones de endocarditis y traducción separadas del resumen", async 
     .filter({ hasText: "AHA 2026" })
     .filter({ hasText: "Endocarditis infecciosa" });
   await aha.getByText("Ver publicación", { exact: true }).click();
-  await aha.getByText("Con traductor").click();
+
   await expect(esc.getByText("Con traductor")).toHaveCount(0);
   await expect(
     aha.getByRole("link", { name: /Traducir página al castellano/ }),
   ).toHaveAttribute("href", /tl=es.*1466/);
 });
-test("lector de texto abierto y persistencia con traductor simulado", async ({
+test("lectura integrada en castellano sin red ni traductor del navegador", async ({
   page,
+  context,
 }) => {
-  await page.addInitScript(() =>
-    Object.defineProperty(window, "Translator", {
-      value: {
-        create: async () => ({
-          translate: async (text: string) => "Prueba " + text,
-          destroy() {},
-        }),
-      },
-    }),
-  );
   await page.goto("http://127.0.0.1:4173/ope/#/guias");
-  async function openReader() {
-    await page.getByRole("searchbox").fill("edema cerebral NCS");
-    await page.getByText("Ver publicación", { exact: true }).click();
-    await page.getByText("Con traductor", { exact: true }).click();
-  }
-  await openReader();
-  await page.getByText("Traducir texto principal", { exact: true }).click();
-  await expect(page.getByText("Borrar traducción")).toBeVisible();
+  await page.evaluate(async () => {
+    await navigator.serviceWorker.ready;
+  });
+  await context.setOffline(true);
   await page.reload();
-  await openReader();
-  await expect(page.getByText("Borrar traducción")).toBeVisible();
+  await page.getByRole("searchbox").fill("edema cerebral NCS");
+  await page.getByText("Ver publicación", { exact: true }).click();
+  await page.getByText("Con traductor", { exact: false }).first().click();
+  const reader = page.getByRole("region", { name: "Texto traducido" });
+  await expect(reader).toContainText(/edema cerebral/i);
+  await expect(page.locator("textarea")).toHaveCount(0);
+  await page.getByRole("checkbox", { name: /Comparar/ }).check();
+  await expect(reader).toContainText("Cerebral edema");
+  await page.getByLabel("Ir a un apartado").selectOption({ index: 3 });
+  await expect
+    .poll(() => reader.evaluate((el) => el.scrollTop))
+    .toBeGreaterThan(0);
 });

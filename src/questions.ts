@@ -508,12 +508,14 @@ export const bank = [
 ] as Record<string, string>[][];
 
 export type Question = {
-  topic: number;
+  topic: number | string;
+  explanation?: string;
+  reference?: {source:string;url:string;title:string};
   prompt: string;
   answer: string;
   options: string[];
 };
-function shuffle<T>(values: T[]) {
+export function shuffle<T>(values: T[]) {
   const copy = [...values];
   for (let i = copy.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));

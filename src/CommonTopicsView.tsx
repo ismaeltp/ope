@@ -1,22 +1,26 @@
 import { useState } from "react";
 import { ChevronDown, ArrowUpRight } from "lucide-react";
-import { topics, syllabus } from "./commonTopics";
+import { specificTopics } from "./specificTopics";
+import { topics as commonTopics, syllabus } from "./commonTopics";
 
 const clean = (value: string) =>
   value.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
-export function CommonTopics() {
+export function TopicSummaries({ specific = false }: { specific?: boolean }) {
+  const topics: Array<
+    (typeof specificTopics)[number] | (typeof commonTopics)[number]
+  > = specific ? specificTopics : commonTopics;
   const [query, setQuery] = useState("");
   const term = clean(query.trim());
-  const number = term.match(/^(?:tema\s*)?(\d{1,2})$/);
+  const number = term.match(/^(?:tema\s*)?(\d{1,3})$/);
   const results = topics.filter((t) => {
     if (number) return t.number === Number(number[1]);
     const text = clean(
       [
         t.title,
         ...t.parts.flat(),
-        t.question,
-        t.answer,
-        ...t.links.map((l) => l.label),
+        ...("question" in t
+          ? [t.question, t.answer, ...t.links.map((l) => l.label)]
+          : []),
       ].join(" "),
     );
     return term.split(/\s+/).every((word) => text.includes(word));
@@ -26,23 +30,46 @@ export function CommonTopics() {
       <div className="rounded-3xl bg-[#103c40] text-white p-6">
         <p className="text-teal-200 text-sm">MEDICINA INTENSIVA · SAS</p>
         <h1 className="text-3xl font-semibold my-2">
-          Resúmenes de temario común
+          {specific
+            ? "Resumen temario específico"
+            : "Resúmenes de temario común"}
         </h1>
         <a
-          href={syllabus.url}
+          href={
+            specific
+              ? "https://www.juntadeandalucia.es/boja/2024/156/24"
+              : syllabus.url
+          }
           target="_blank"
           rel="noopener noreferrer"
           className="underline underline-offset-4"
         >
-          Temas 1 a 10 del programa oficial ↗
+          Temas {specific ? "11 a 105 del anexo XXIII" : "1 a 10"} del programa
+          oficial ↗
         </a>
       </div>
+      {specific && (
+        <p className="mt-4 text-sm text-slate-600">
+          Fichas de estudio con títulos abreviados. Para ampliar los contenidos
+          clínicos, consulta las{" "}
+          <a className="underline" href="#/guias">
+            guías por bloque
+          </a>
+          .
+        </p>
+      )}
       <input
         type="search"
-        aria-label="Buscar en el temario común"
+        aria-label={
+          specific
+            ? "Buscar en el temario específico"
+            : "Buscar en el temario común"
+        }
         value={query}
         onChange={(e) => setQuery(e.target.value)}
-        placeholder="Tema, ley o concepto"
+        placeholder={
+          specific ? "Tema, patología o técnica" : "Tema, ley o concepto"
+        }
         className="w-full my-4"
       />
       <div className="flex items-center justify-between">
@@ -53,7 +80,9 @@ export function CommonTopics() {
       </div>
       {!results.length && (
         <p className="mt-4">
-          Prueba con «tema 8», «Diraya» o «consentimiento».
+          {specific
+            ? "Prueba con «tema 78», «shock» o «ECMO»."
+            : "Prueba con «tema 8», «Diraya» o «consentimiento»."}
         </p>
       )}
       {results.map((t) => (
@@ -76,36 +105,41 @@ export function CommonTopics() {
                 <p>{body}</p>
               </div>
             ))}
-            <div className="bg-teal-50 p-4 rounded-xl">
-              <p className="text-xs tracking-wide font-bold text-teal-800 mb-2">
-                PREGUNTA DE REPASO
-              </p>
-              <p>{t.question}</p>
-              <details className="mt-2">
-                <summary className="cursor-pointer font-semibold text-teal-800">
-                  <span className="show-label">Ver respuesta</span>
-                  <span className="hide-label">Ocultar respuesta</span>
-                </summary>
-                <p className="mt-2">{t.answer}</p>
-              </details>
-            </div>
-            <h3 className="mt-5 font-semibold">Fuentes oficiales</h3>
-            {t.links.map((l) => (
-              <a
-                key={l.url}
-                className="flex items-center justify-between py-2 gap-2 text-teal-800 underline underline-offset-4"
-                href={l.url}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                {l.label}
-                <ArrowUpRight
-                  size={16}
-                  aria-hidden="true"
-                  className="shrink-0"
-                />
-              </a>
-            ))}
+            {"question" in t && (
+              <>
+                {" "}
+                <div className="bg-teal-50 p-4 rounded-xl">
+                  <p className="text-xs tracking-wide font-bold text-teal-800 mb-2">
+                    PREGUNTA DE REPASO
+                  </p>
+                  <p>{t.question}</p>
+                  <details className="mt-2">
+                    <summary className="cursor-pointer font-semibold text-teal-800">
+                      <span className="show-label">Ver respuesta</span>
+                      <span className="hide-label">Ocultar respuesta</span>
+                    </summary>
+                    <p className="mt-2">{t.answer}</p>
+                  </details>
+                </div>
+                <h3 className="mt-5 font-semibold">Fuentes oficiales</h3>
+                {t.links.map((l) => (
+                  <a
+                    key={l.url}
+                    className="flex items-center justify-between py-2 gap-2 text-teal-800 underline underline-offset-4"
+                    href={l.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    {l.label}
+                    <ArrowUpRight
+                      size={16}
+                      aria-hidden="true"
+                      className="shrink-0"
+                    />
+                  </a>
+                ))}
+              </>
+            )}
           </div>
         </details>
       ))}

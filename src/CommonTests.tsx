@@ -1,12 +1,19 @@
 import { useEffect, useRef, useState } from "react";
+import {specificExam} from "./specificExam";
 import { cloud } from "./data";
 import { exam, score, type Question } from "./questions";
 
 type Result = { exam: number; correct: number; wrong: number; updated: number };
 type Results = Record<number, Result>;
-const key = "ope-common-scores-v1";
+export function CommonTests({specific=false}:{specific?:boolean}){
+const key = specific?"ope-specific-scores-v1":"ope-common-scores-v1";
+const table=specific?"specific_exam_scores":"common_exam_scores"
+const total=specific?20:50
+const size=specific?50:20
+const [retrying,setRetrying]=useState(false)
+const [original,setOriginal]=useState<Question[]>([])
 const grade = (correct: number) =>
-  (correct / 2).toLocaleString("es-ES") + " / 10";
+  (10*correct / size).toLocaleString("es-ES") + " / 10";
 const title = (id: number) => (id ? "Examen " + id : "Examen aleatorio");
 function read(): Results {
   try {
@@ -15,7 +22,7 @@ function read(): Results {
     return {};
   }
 }
-export function CommonTests() {
+
   const [results, setResults] = useState(read);
   const [status, setStatus] = useState("");
   const [onlyPending, setPending] = useState(false);
@@ -38,7 +45,7 @@ export function CommonTests() {
       const client = await cloud;
       if (!client) throw Error();
       const { data, error } = await client
-        .from("common_exam_scores")
+        .from(table)
         .select("*");
       if (error) throw error;
       const local = read();
@@ -56,7 +63,7 @@ export function CommonTests() {
       );
       if (changes.length) {
         const { error } = await client
-          .from("common_exam_scores")
+          .from(table)
           .upsert(changes);
         if (error) throw error;
       }
@@ -83,7 +90,10 @@ export function CommonTests() {
   }, []);
   function reset(number?: number) {
     setId(number ?? 0);
-    setItems(number === undefined ? [] : exam(number ? number - 1 : null));
+    const list=number===undefined?[]:(specific?specificExam:exam)(number?number-1:null)
+setOriginal(list)
+setRetrying(false)
+setItems(list)
     setAnswers({});
     setFinished(false);
     setConfirm(false);
@@ -95,6 +105,7 @@ export function CommonTests() {
       setConfirm(true);
       return;
     }
+    if(retrying){setFinished(true);top.current?.scrollIntoView();return}
     const updated = {
       ...read(),
       [id]: { exam: id, correct, wrong, updated: Date.now() },
@@ -109,40 +120,40 @@ export function CommonTests() {
       setStatus("No se pudo guardar la nota en este dispositivo");
     }
   }
-  const ids = Array.from({ length: 50 }, (_, i) => i + 1);
+  const ids = Array.from({ length: total }, (_, i) => i + 1);
   const count = ids.filter((n) => results[n]).length;
   return (
     <section ref={top} className="space-y-4">
       <header className="rounded-3xl bg-[#103c40] text-white p-6">
         <p className="text-teal-200 text-sm">MEDICINA INTENSIVA · SAS</p>
         <h1 className="text-2xl font-semibold my-2">
-          {items.length ? title(id) : "Test de temario común"}
+          {items.length ? retrying?"Repaso de fallos":title(id) : specific?"Test de temario específico":"Test de temario común"}
         </h1>
         {finished ? (
           <div role="status">
-            <p className="text-3xl font-semibold">{grade(correct)}</p>
+            <p className="text-3xl font-semibold">{retrying?(10*correct/items.length).toLocaleString("es-ES",{maximumFractionDigits:2})+" / 10":grade(correct)}</p>
             <p>
               {correct} aciertos · {wrong} fallos · {blank} en blanco
             </p>
           </div>
         ) : items.length ? (
-          <p>20 preguntas · Una respuesta por pregunta</p>
+          <p>{items.length} preguntas · Una respuesta por pregunta</p>
         ) : (
           <>
-            <p>1.000 preguntas · 20 por examen · 2 por tema</p>
+            <p>1.000 preguntas · {size} por examen{!specific&&" · 2 por tema"}</p>
             <progress
               className="w-full accent-teal-300 mt-4"
               value={count}
-              max={50}
+              max={total}
             />
-            <p>{count} de 50 exámenes completados</p>
+            <p>{count} de {total} exámenes completados</p>
           </>
         )}
       </header>
-      {(!items.length || finished) && (
+      {(!items.length || (finished&&!retrying)) && (
         <p className="text-sm">
           Progreso compartido sin cuenta. Se guarda la última nota de cada
-          examen. Cada acierto suma 0,5 puntos. Los errores y las preguntas en
+          examen. Cada acierto suma {specific?"0,2":"0,5"} puntos. Los errores y las preguntas en
           blanco no restan.
           <span className="block text-teal-800 mt-1">{status}</span>
         </p>
@@ -161,7 +172,7 @@ export function CommonTests() {
             </button>
           </div>
           {results[0] && <p>Último aleatorio · {grade(results[0].correct)}</p>}
-          {onlyPending && count === 50 && (
+          {onlyPending && count === total && (
             <p>Has completado todos los exámenes.</p>
           )}
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
@@ -190,31 +201,32 @@ export function CommonTests() {
                 </button>
               ))}
           </div>
-          <p className="text-sm">
+          {specific?<p className="text-sm">Material de práctica independiente. Los casos se retoman con preguntas distintas. Revisa las fuentes de la corrección. El repaso de fallos no cambia la nota.</p>:<p className="text-sm">
             Simulacros de práctica independientes. Algunos conceptos se repasan
             en ambos sentidos. Consulta las fuentes de los{" "}
             <a className="underline" href="#/resumenes">
               resúmenes
             </a>{" "}
             para tu convocatoria.
-          </p>
+          </p>}
         </>
       ) : (
         <>
           {finished ? (
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               <button className="add" onClick={() => reset()}>
                 Ver exámenes
               </button>
-              <button onClick={() => reset(id)}>Repetir</button>
+              <button onClick={() => {setItems(original);setAnswers({});setRetrying(false);setFinished(false);setConfirm(false);top.current?.scrollIntoView()}}>Repetir examen</button>
+{specific&&wrong>0&&<button onClick={()=>{setItems(items.filter((q,i)=>answers[i]&&answers[i]!==q.answer));setRetrying(true);setAnswers({});setConfirm(false);setFinished(false);top.current?.scrollIntoView()}}>Repasar fallos ({wrong})</button>}
             </div>
           ) : (
             <div className="sticky top-0 bg-[#f5f7f6] py-2 flex items-center justify-between z-10">
-              <span>{20 - blank} de 20 respondidas</span>
+              <span>{items.length - blank} de {items.length} respondidas</span>
               <button
                 onClick={() => {
                   if (
-                    blank === 20 ||
+                    blank === items.length ||
                     window.confirm("¿Salir sin guardar las respuestas?")
                   )
                     reset();
@@ -231,7 +243,7 @@ export function CommonTests() {
               aria-label={"Pregunta " + (i + 1)}
             >
               <p className="text-sm text-teal-700">
-                {i + 1} / 20 · Tema {q.topic}
+                {i + 1} / {items.length} · {specific?"":"Tema "}{q.topic}
               </p>
               <p className="font-semibold">{q.prompt}</p>
               {q.options.map((option) => {
@@ -276,6 +288,8 @@ export function CommonTests() {
                       ? "Acierto"
                       : "Fallo"}{" "}
                   · Correcta: {q.answer}
+{q.explanation&&<span className="block my-2">{q.explanation}</span>}
+{q.reference&&<a href={q.reference.url} target="_blank" rel="noopener noreferrer" className="underline text-teal-800">{q.reference.source} · {q.reference.title} ↗</a>}
                 </p>
               ) : (
                 answers[i] && (

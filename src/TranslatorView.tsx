@@ -1,33 +1,20 @@
-import { useState } from "react";
-import Dexie, { type Table } from "dexie";
-import { useLiveQuery } from "dexie-react-hooks";
+import { useEffect, useRef, useState } from "react";
 import { Languages } from "lucide-react";
 
-type Part = ["p" | "title", string];
 type Article = {
   title: string;
   authors: string[];
   credit: string;
-  parts: Part[];
-};
-type DeviceTranslator = {
-  translate: (s: string) => Promise<string>;
-  destroy: () => void;
-};
-type TranslatorApi = {
-  create: (options: {
-    sourceLanguage: string;
-    targetLanguage: string;
-  }) => Promise<DeviceTranslator>;
+  parts: ["p" | "title", string][];
+  es: string[];
 };
 const files = import.meta.glob<Article>("./reading/*.json", {
   import: "default",
 });
-const db = new Dexie("ope-translations");
-db.version(1).stores({ readings: "url" });
-const readings: Table<{ url: string; parts: Part[] }, string> =
-  db.table("readings");
-
+export function translationFor(url: string) {
+  const id = url.match(/PMC\d+/)?.[0];
+  return id ? files["./reading/" + id + ".json"] : undefined;
+}
 export function TranslatorView({
   url,
   translation,
@@ -37,202 +24,149 @@ export function TranslatorView({
   translation: string;
   pdf: boolean;
 }) {
+  const load = translationFor(url);
   const [active, setActive] = useState(false);
+  if (!load)
+    return pdf ? (
+      <p className="text-slate-600">
+        PDF original sin traducción integrada disponible.
+      </p>
+    ) : (
+      <div>
+        <a
+          href={translation}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex items-center gap-2 p-3 border rounded-xl font-semibold text-teal-800"
+        >
+          <Languages size={18} aria-hidden="true" />
+          Con traductor
+          <span className="sr-only"> · Traducir página al castellano</span>
+        </a>
+        <p className="mt-2 text-slate-600">
+          Google Traductor externo. Solo puede traducir la página accesible, que
+          puede ser una ficha o requerir suscripción. Verifica los datos en el
+          original.
+        </p>
+      </div>
+    );
   return (
     <details
       onToggle={(e) => setActive(e.currentTarget.open)}
-      className="w-full rounded-xl border border-teal-700"
+      className="w-full min-w-0 border border-teal-700 rounded-xl"
     >
-      <summary className="cursor-pointer p-3 flex gap-2 items-center font-semibold text-teal-800 list-none">
+      <summary className="flex items-center gap-2 cursor-pointer p-3 list-none text-teal-800 font-semibold">
         <Languages size={18} aria-hidden="true" />
-        Con traductor
+        Con traductor <span className="ml-auto text-xs">Lectura en la app</span>
       </summary>
-      {active && <Reader url={url} pdf={pdf} translation={translation} />}
+      {active && <Reader load={load} url={url} />}
     </details>
   );
 }
-function Reader({
-  url,
-  translation,
-  pdf,
-}: {
-  url: string;
-  translation: string;
-  pdf: boolean;
-}) {
-  const id = url.match(/PMC\d+/)?.[0];
-  const load = id ? files["./reading/" + id + ".json"] : undefined;
-  const api = (window as Window & { Translator?: TranslatorApi }).Translator;
-  const [input, setInput] = useState("");
-  const [status, setStatus] = useState("");
-  const [busy, setBusy] = useState(false);
+function Reader({ load, url }: { load: () => Promise<Article>; url: string }) {
   const [article, setArticle] = useState<Article>();
-  const saved = useLiveQuery(() => readings.get(url), [url]);
-  async function translate() {
-    let translator: DeviceTranslator | undefined;
-    if (!api) return;
-    setBusy(true);
-    setStatus("Preparando el traductor del navegador…");
-    try {
-      translator = await api.create({
-        sourceLanguage: "en",
-        targetLanguage: "es",
-      });
-      const source = load ? await load() : undefined;
-      setArticle(source);
-      const parts: Part[] =
-        source?.parts ??
-        input
-          .split(/\n+/)
-          .filter((p) => p.trim())
-          .map((p) => ["p", p]);
-      const output: Part[] = [];
-      for (const [type, original] of parts) {
-        setStatus("Traduciendo " + (output.length + 1) + " de " + parts.length);
-        const chunks = original.match(/.{1,1800}(?:\s|$)|.{1,1800}/gu) ?? [
-          original,
-        ];
-        const result = [];
-        for (const chunk of chunks)
-          result.push(await translator.translate(chunk));
-        output.push([type, result.join(" ")]);
-      }
-      await readings.put({ url, parts: output });
-      setInput("");
-      setStatus("");
-    } catch {
-      setStatus(
-        "No se pudo completar la traducción local. Comprueba el idioma y la conexión o utiliza la opción externa.",
-      );
-    } finally {
-      translator?.destroy();
-      setBusy(false);
-    }
-  }
+  const [error, setError] = useState(false);
+  const [both, setBoth] = useState(false);
+  const viewport = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    load()
+      .then(setArticle)
+      .catch(() => setError(true));
+  }, [load]);
+  if (!article)
+    return (
+      <p className="p-3" role="status">
+        {error
+          ? "No se pudo cargar el texto. Vuelve a abrir la ficha con conexión."
+          : "Cargando lectura…"}
+      </p>
+    );
+  const nc = article.credit.includes("by-nc/");
   return (
     <div className="px-3 pb-3 space-y-3">
-      {load && (
-        <p>
-          Texto principal en inglés disponible para traducir. Consulta tablas,
-          figuras y anexos en el original.
-        </p>
-      )}
-      {saved && (
-        <>
-          <h4 className="font-semibold">
-            Traducción automática guardada en este navegador
-          </h4>
-          <div
-            tabIndex={0}
-            className="max-h-[65vh] overflow-y-auto bg-white p-3 rounded-xl text-base leading-relaxed space-y-3 break-words"
-          >
-            {saved.parts.map(([type, line], i) =>
-              type === "title" ? (
-                <h4 className="font-bold" key={i}>
-                  {line}
-                </h4>
-              ) : (
-                <p key={i}>{line}</p>
-              ),
+      <p className="bg-amber-50 rounded-xl p-3 text-amber-950">
+        Traducción automática sin revisión clínica. Comprueba cifras, siglas y
+        recomendaciones en el original. Se incluye el texto principal, sin
+        tablas, figuras ni anexos.
+      </p>
+      <select
+        aria-label="Ir a un apartado"
+        className="w-full"
+        defaultValue=""
+        onChange={(e) => {
+          const box = viewport.current;
+          const target = box?.children[Number(e.target.value)] as
+            HTMLElement | undefined;
+          if (box && target) box.scrollTop = target.offsetTop;
+        }}
+      >
+        <option value="">Inicio de la lectura</option>
+        {article.parts.map(
+          ([type], i) =>
+            type === "title" && (
+              <option key={i} value={i}>
+                {article.es[i]}
+              </option>
+            ),
+        )}
+      </select>
+      <label className="flex items-center gap-2">
+        <input
+          type="checkbox"
+          checked={both}
+          onChange={(e) => setBoth(e.target.checked)}
+        />
+        Comparar con el original en inglés
+      </label>
+      <div
+        ref={viewport}
+        role="region"
+        aria-label="Texto traducido"
+        tabIndex={0}
+        className="relative max-h-[65vh] overflow-y-auto space-y-4 p-3 text-base leading-relaxed break-words"
+      >
+        {article.parts.map(([type, en], i) => (
+          <div key={i}>
+            {type === "title" ? (
+              <h4 className="font-bold text-teal-800">{article.es[i]}</h4>
+            ) : (
+              <p>{article.es[i]}</p>
+            )}
+            {both && (
+              <p
+                lang="en"
+                className="mt-2 border-l-2 border-teal-600 pl-3 text-slate-600"
+              >
+                {en}
+              </p>
             )}
           </div>
-          <button
-            onClick={() => {
-              if (
-                confirm(
-                  "¿Borrar la traducción de esta publicación del navegador?",
-                )
-              )
-                void readings.delete(url);
-            }}
-          >
-            Borrar traducción
-          </button>
-        </>
-      )}
-      {!saved && api && (
-        <>
-          {!load && (
-            <textarea
-              value={input}
-              onChange={(e) => setInput(e.target.value)}
-              aria-label="Texto en inglés"
-              className="p-3 w-full rounded-lg border"
-              rows={5}
-              placeholder="Pega el texto en inglés que tengas permiso para traducir. No incluyas datos personales."
-            />
-          )}
-          <p>
-            La traducción se guarda solo en este navegador. La primera vez puede
-            necesitar descargar el idioma.
-          </p>
-          <button
-            className="add disabled:opacity-50"
-            disabled={busy || (!load && !input.trim())}
-            onClick={translate}
-          >
-            {load ? "Traducir texto principal" : "Traducir texto pegado"}
-          </button>
-        </>
-      )}
-      {!api && !saved && (
+        ))}
+      </div>
+      <details>
+        <summary className="cursor-pointer">Autoría y licencia</summary>
         <p>
-          Este navegador no ofrece traducción local. Puedes usar Chrome de
-          escritorio compatible o el traductor externo.
+          {article.title} · {article.authors.join(", ")} ·{" "}
+          <a href={url} target="_blank" rel="noreferrer" className="underline">
+            Original
+          </a>{" "}
+          ·{" "}
+          <a
+            href={
+              "https://creativecommons.org/licenses/" +
+              (nc ? "by-nc" : "by") +
+              "/4.0/"
+            }
+            target="_blank"
+            rel="noreferrer"
+            className="underline"
+          >
+            {nc ? "CC BY-NC 4.0" : "CC BY 4.0"}
+          </a>
+          . Texto adaptado y traducido con Argos Translate.{" "}
+          <span lang="en">{article.credit}</span>
         </p>
-      )}
-      {status && <p role="status">{status}</p>}
-      {load && (
-        <details
-          onToggle={(e) => {
-            if (e.currentTarget.open && !article) void load().then(setArticle);
-          }}
-        >
-          <summary className="cursor-pointer">Autoría y licencia</summary>
-          {article && (
-            <p>
-              {article.title} · {article.authors.join(", ")} ·{" "}
-              <a
-                href={url}
-                target="_blank"
-                rel="noreferrer"
-                className="underline"
-              >
-                Original
-              </a>{" "}
-              ·{" "}
-              <a
-                href="https://creativecommons.org/licenses/by/4.0/"
-                target="_blank"
-                rel="noreferrer"
-                className="underline"
-              >
-                CC BY 4.0
-              </a>
-              . Texto adaptado y traducido automáticamente. {article.credit}
-            </p>
-          )}
-        </details>
-      )}
-      <a
-        className="underline text-teal-800 block"
-        href={translation}
-        target="_blank"
-        rel="noopener noreferrer"
-      >
-        {pdf ? "Traducir documento" : "Traducir página al castellano"} · Google
-      </a>
-      {pdf && (
-        <p>
-          Descarga el PDF y, si tienes permiso, ábrelo en Google Traductor desde
-          un ordenador.
-        </p>
-      )}
-      <p>
-        Verifica cifras, dosis y recomendaciones en la fuente. La traducción
-        externa solo cubre el contenido accesible y puede fallar en algunas
-        editoriales.
-      </p>
+      </details>
     </div>
   );
 }

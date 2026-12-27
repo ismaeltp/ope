@@ -25,3 +25,22 @@ test("los diez temas comunes se pueden repasar sin conexión", async ({
     .click();
   await expect(page.getByRole("link", { name: "Diraya" })).toBeVisible();
 });
+test("resumen específico del SAS sin conexión", async ({ page, context }) => {
+  await page.goto("http://127.0.0.1:4173/ope/");
+  await page.evaluate(async () => {
+    await navigator.serviceWorker.ready;
+  });
+  await page.getByRole("link", { name: "Resumen temario específico" }).click();
+  await context.setOffline(true);
+  await page.reload();
+  const headings = page.getByRole("heading", { level: 2 });
+  await expect(headings).toHaveCount(95);
+  const search = page.getByRole("searchbox");
+  await search.fill("tema 105");
+  await expect(headings).toHaveText([
+    "Eventos adversos y seguridad del paciente",
+  ]);
+  await expect(page.getByText("Clave de repaso")).toBeVisible();
+  await search.fill("shock septico");
+  await expect(headings).toContainText(["Sepsis"]);
+});

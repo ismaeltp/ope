@@ -1,3 +1,4 @@
+import { translationFor } from "./TranslatorView";
 import { PublicationView } from "./PublicationView";
 import { useState } from "react";
 import { ArrowUpRight, BookOpen, ChevronDown, Search } from "lucide-react";
@@ -10,6 +11,7 @@ const normalize = (value: string) =>
     .replace(/\p{M}/gu, "")
     .replace(/[-–]/g, " ");
 export function Guides() {
+  const [translatedOnly, setTranslatedOnly] = useState(false);
   const [query, setQuery] = useState("");
   const terms = normalize(query.trim()).split(/\s+/);
   const searching = Boolean(query.trim());
@@ -17,6 +19,11 @@ export function Guides() {
     .map((block) => ({
       ...block,
       entries: block.entries.filter((entry) => {
+        if (
+          translatedOnly &&
+          !translationFor(entry.publication.href ?? entry.url)
+        )
+          return false;
         const haystack = normalize(
           [
             block.name,
@@ -66,6 +73,13 @@ export function Guides() {
           onChange={(event) => setQuery(event.target.value)}
         />
       </label>
+      <button
+        className="mb-3 text-sm aria-pressed:bg-teal-700 aria-pressed:text-white"
+        aria-pressed={translatedOnly}
+        onClick={() => setTranslatedOnly(!translatedOnly)}
+      >
+        Solo traducciones integradas
+      </button>
       <p role="status" className="font-semibold">
         {count} {count === 1 ? "referencia" : "referencias"} · {results.length}{" "}
         {results.length === 1 ? "bloque" : "bloques"}
@@ -78,7 +92,13 @@ export function Guides() {
         Algunos textos son de pago.
       </p>
       {searching && (
-        <button className="my-3" onClick={() => setQuery("")}>
+        <button
+          className="my-3"
+          onClick={() => {
+            setQuery("");
+            setTranslatedOnly(false);
+          }}
+        >
           Ver todos los bloques
         </button>
       )}

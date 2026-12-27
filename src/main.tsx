@@ -1,5 +1,5 @@
 import { CommonTests } from "./CommonTests";
-import { CommonTopics } from "./CommonTopicsView";
+import { TopicSummaries } from "./CommonTopicsView";
 import { Guides } from "./GuidesView";
 import { progress } from "./progress";
 import { useEffect, useState } from "react";
@@ -24,7 +24,13 @@ import "./style.css";
 const sections = [
   { id: "agenda", title: "Agenda", icon: CalendarDays },
   { id: "test", title: "Test de temario común", icon: ListChecks },
+  { id: "especifico", title: "Test de temario específico", icon: Activity },
   { id: "resumenes", title: "Resúmenes de temario común", icon: NotebookText },
+  {
+    id: "resumen-especifico",
+    title: "Resumen temario específico",
+    icon: NotebookText,
+  },
   { id: "guias", title: "Guías", icon: BookOpen },
 ];
 function App() {
@@ -88,7 +94,7 @@ function App() {
       </header>
       <nav
         aria-label="Menú principal"
-        className="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-6"
+        className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 mb-6"
       >
         {sections.map(({ id, title, icon: ItemIcon }) => (
           <a
@@ -105,9 +111,13 @@ function App() {
       {current.id === "guias" ? (
         <Guides />
       ) : current.id === "test" ? (
-        <CommonTests />
+        <CommonTests key="common" />
+      ) : current.id === "especifico" ? (
+        <CommonTests key="specific" specific />
       ) : current.id === "resumenes" ? (
-        <CommonTopics />
+        <TopicSummaries key="common" />
+      ) : current.id === "resumen-especifico" ? (
+        <TopicSummaries key="specific" specific />
       ) : (
         current.id !== "agenda" && (
           <section
