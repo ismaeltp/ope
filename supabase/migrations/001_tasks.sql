@@ -9,9 +9,11 @@ create table public.tasks (
 );
 alter table public.tasks enable row level security;
 create policy personal on public.tasks for all to authenticated
-using (owner = auth.uid()) with check (owner = auth.uid());
+using (owner = (select auth.uid())) with check (owner = (select auth.uid()));
+create index tasks_owner_id on public.tasks(owner, id);
+revoke all on public.tasks from anon, authenticated;
 grant select,insert,update on public.tasks to authenticated;
-create function public.keep_latest() returns trigger language plpgsql as $$
+create function public.keep_latest() returns trigger language plpgsql set search_path = '' as $$
 begin
  if new.updated <= old.updated then return null; end if;
  return new;

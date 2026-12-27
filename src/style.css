@@ -1,4 +1,11 @@
 @import "tailwindcss";
+details[open] > summary .show-label,
+details:not([open]) > summary .hide-label {
+  display: none;
+}
+details[open] > summary > svg:last-child {
+  transform: rotate(180deg);
+}
 body {
   background: #f5f7f6;
   color: #103c40;

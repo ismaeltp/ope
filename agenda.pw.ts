@@ -47,5 +47,32 @@ test("biblioteca de guías por bloques", async ({ page }) => {
   await search.fill("inexistente");
   await expect(page.getByRole("status")).toContainText("0 referencias");
   await page.getByText("Ver todos los bloques").click();
-  await expect(page.locator("details")).toHaveCount(20);
+  await expect(page.locator("details:has(> ul)")).toHaveCount(20);
+  await expect(page.locator("li details")).toHaveCount(93);
+  await search.fill("endocarditis");
+  const toggle = page
+    .locator("summary")
+    .filter({ hasText: "AHA 2026" })
+    .filter({ hasText: "Endocarditis" });
+  await toggle.click();
+  await expect(
+    toggle.locator("..").getByText("Clave de repaso.", { exact: true }),
+  ).toBeVisible();
+  await toggle.press("Enter");
+  await expect(
+    toggle.locator("..").getByText("Clave de repaso.", { exact: true }),
+  ).toBeHidden();
+});
+test("repaso sin conexión", async ({ page, context }) => {
+  await page.goto("http://127.0.0.1:4173/ope/#/guias");
+  await page.evaluate(async () => {
+    await navigator.serviceWorker.ready;
+  });
+  await context.setOffline(true);
+  await page.reload();
+  await page.getByRole("searchbox").fill("albuminocitologica");
+  await page.locator("li summary").click();
+  await expect(
+    page.getByText(/La disociación albuminocitológica/),
+  ).toBeVisible();
 });

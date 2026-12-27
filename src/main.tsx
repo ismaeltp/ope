@@ -37,6 +37,9 @@ function App() {
 
   const [date, setDate] = useState(new Date());
   const [owner, setOwner] = useState("local");
+  const [email, setEmail] = useState("");
+  const localCount =
+    useLiveQuery(() => tasks.where({ owner: "local" }).count(), []) ?? 0;
   const [status, setStatus] = useState("");
   const day = date.toLocaleDateString("sv-SE");
   const list =
@@ -51,14 +54,16 @@ function App() {
   const done = list.filter((t) => t.done).length;
   useEffect(() => {
     cloud?.then((client) =>
-      client.auth.onAuthStateChange((_, session) =>
-        setOwner(session?.user.id ?? "local"),
-      ),
+      client.auth.onAuthStateChange((_, session) => {
+        setOwner(session?.user.id ?? "local");
+        setEmail(session?.user.email ?? "");
+      }),
     );
   }, []);
   async function refresh() {
     if (owner === "local") return;
     try {
+      setStatus("Sincronizando…");
       await sync(owner);
       setStatus("Sincronizado");
     } catch {
@@ -245,6 +250,35 @@ function App() {
       </div>
       <footer className="mt-8 text-sm text-slate-600">
         {owner === "local" ? "Datos guardados solo en este navegador" : status}
+        {owner !== "local" && (
+          <div>
+            <p>{email}</p>
+            {localCount > 0 && (
+              <button
+                className="mt-3 underline"
+                onClick={async () => {
+                  if (
+                    !window.confirm(
+                      `¿Mover todas las actividades locales de este navegador a ${email}? Dejarán de aparecer en modo local y se sincronizarán al tener conexión.`,
+                    )
+                  )
+                    return;
+                  try {
+                    await tasks.where({ owner: "local" }).modify({ owner });
+                    await refresh();
+                  } catch {
+                    setStatus("No se pudieron mover las actividades locales");
+                  }
+                }}
+              >
+                Importar actividades locales ({localCount})
+              </button>
+            )}
+            <button className="block mt-3 underline" onClick={refresh}>
+              Sincronizar ahora
+            </button>
+          </div>
+        )}
         {cloud && (
           <button
             className="mt-3"
@@ -255,7 +289,7 @@ function App() {
                 return;
               }
               const email = prompt(
-                "Correo para acceder a tu agenda sincronizada. Las actividades locales quedan separadas.",
+                "Correo para acceder a tu agenda sincronizada. Podrás importar tus actividades locales al entrar.",
               );
               if (email) {
                 const result = await client?.auth.signInWithOtp({

@@ -11,8 +11,14 @@ export type Task = {
 const db = new Dexie("ope-2027");
 db.version(1).stores({ tasks: "id,owner" });
 export const tasks: Table<Task, string> = db.table("tasks");
-const { VITE_SUPABASE_URL: url, VITE_SUPABASE_PUBLISHABLE_KEY: key } =
-  import.meta.env;
+const {
+  VITE_SUPABASE_URL: configuredUrl,
+  VITE_SUPABASE_PUBLISHABLE_KEY: configuredKey,
+} = import.meta.env;
+const url = configuredUrl || "https://dvektrgbzwdaisayiede.supabase.co";
+const key = configuredUrl
+  ? configuredKey
+  : "sb_publishable_kO9gMTgTA8bunvchGZXq3A_PRTvUwLF";
 export const cloud =
   url && key
     ? import("@supabase/supabase-js").then(({ createClient }) =>

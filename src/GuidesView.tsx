@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ArrowUpRight, ChevronDown, Search } from "lucide-react";
+import { ArrowUpRight, BookOpen, ChevronDown, Search } from "lucide-react";
 import { blocks } from "./guides";
 
 const normalize = (value: string) =>
@@ -17,7 +17,14 @@ export function Guides() {
       ...block,
       entries: block.entries.filter((entry) => {
         const haystack = normalize(
-          [block.name, block.topics, entry.title, entry.source].join(" "),
+          [
+            block.name,
+            block.topics,
+            entry.title,
+            entry.source,
+            entry.summary,
+            entry.keyPoint,
+          ].join(" "),
         );
         return terms.every((term) => haystack.includes(term));
       }),
@@ -53,7 +60,7 @@ export function Guides() {
           type="search"
           aria-label="Buscar guías"
           className="w-full !pl-11"
-          placeholder="Buscar por tema, sigla o sociedad"
+          placeholder="Buscar en guías y resúmenes"
           value={query}
           onChange={(event) => setQuery(event.target.value)}
         />
@@ -64,8 +71,10 @@ export function Guides() {
       </p>
       <p className="my-2 text-sm text-slate-600">
         Revisión de diciembre de 2026. Selección de estudio independiente del
-        SAS. Los enlaces abren la fuente o su ficha bibliográfica en otra
-        pestaña y requieren conexión. Algunos textos son de pago.
+        SAS. Los resúmenes son para repasar. Consulta el documento original para
+        las indicaciones, excepciones y grados de evidencia. Los enlaces abren
+        la fuente o su ficha bibliográfica en otra pestaña y requieren conexión.
+        Algunos textos son de pago.
       </p>
       {searching && (
         <button className="my-3" onClick={() => setQuery("")}>
@@ -117,6 +126,29 @@ export function Guides() {
                     size={18}
                   />
                 </a>
+                <details className="mx-4 mb-3 rounded-xl bg-teal-50/70">
+                  <summary className="flex items-center gap-2 cursor-pointer list-none rounded-xl px-3 py-3 text-sm text-teal-800 font-semibold">
+                    <BookOpen size={17} aria-hidden="true" />
+                    <span className="show-label">Ver resumen</span>
+                    <span className="hide-label">Ocultar resumen</span>
+                    <span className="sr-only">
+                      {" "}
+                      de {entry.title} · {entry.source}
+                    </span>
+                    <ChevronDown
+                      size={16}
+                      className="ml-auto"
+                      aria-hidden="true"
+                    />
+                  </summary>
+                  <div className="px-4 pb-4 leading-relaxed">
+                    <p>{entry.summary}</p>
+                    <p className="mt-3 border-l-2 border-teal-600 pl-3">
+                      <strong>Clave de repaso. </strong>
+                      {entry.keyPoint}
+                    </p>
+                  </div>
+                </details>
               </li>
             ))}
           </ul>
