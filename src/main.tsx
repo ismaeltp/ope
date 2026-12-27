@@ -14,6 +14,7 @@ import {
   Plus,
   ChevronLeft,
   ChevronRight,
+  Trash2,
   ClipboardList,
 } from "lucide-react";
 import { tasks, sync } from "./data";
@@ -47,7 +48,7 @@ function App() {
       () =>
         tasks
           .where({ owner })
-          .filter((t) => t.day === day)
+          .filter((t) => t.day === day && !t.deleted)
           .sortBy("title"),
       [owner, day],
     ) ?? [];
@@ -184,8 +185,8 @@ function App() {
           </button>
         </div>
         <p className="mb-3 text-sm text-slate-600">
-          Agenda pública · Cualquiera puede ver, añadir y marcar actividades.
-          Evita datos personales.
+          Agenda pública · Cualquiera puede ver, añadir, marcar y eliminar
+          actividades. Evita datos personales.
         </p>
         <form
           className="flex flex-wrap gap-2"
@@ -236,21 +237,48 @@ function App() {
           </div>
         )}
         {list.map((t) => (
-          <button
-            key={t.id}
-            aria-pressed={t.done}
-            className="w-full mt-3 text-left"
-            onClick={async () => {
-              await tasks.update(t.id, { done: !t.done, updated: Date.now() });
-              void refresh();
-            }}
-          >
-            <span className="size-6 border rounded-full shrink-0">
-              {t.done && <Check size={20} />}
-            </span>
-            <span className={t.done ? "line-through" : ""}>{t.title}</span>
-            <small className="ml-auto">{t.kind}</small>
-          </button>
+          <div key={t.id} className="flex items-center gap-2 mt-3">
+            <button
+              aria-pressed={t.done}
+              className="flex-1 min-w-0 text-left wrap-anywhere"
+              onClick={async () => {
+                await tasks.update(t.id, {
+                  done: !t.done,
+                  updated: Math.max(Date.now(), t.updated + 1),
+                });
+                void refresh();
+              }}
+            >
+              <span className="size-6 border rounded-full shrink-0">
+                {t.done && <Check size={20} />}
+              </span>
+              <span className={t.done ? "line-through" : ""}>{t.title}</span>
+              <small className="ml-auto">{t.kind}</small>
+            </button>
+            <button
+              aria-label={`Eliminar ${t.title}`}
+              title="Eliminar actividad"
+              className="shrink-0 text-red-700 min-h-11 min-w-11 justify-center"
+              onClick={async () => {
+                if (
+                  !window.confirm(
+                    `¿Eliminar «${t.title}» de la agenda en todos los dispositivos?`,
+                  )
+                )
+                  return;
+                await tasks.update(t.id, {
+                  deleted: true,
+                  title: "Eliminada",
+                  kind: "Eliminada",
+                  done: false,
+                  updated: Date.now(),
+                });
+                void refresh();
+              }}
+            >
+              <Trash2 size={19} />
+            </button>
+          </div>
         ))}
       </div>
       <footer className="mt-8 text-sm text-slate-600">

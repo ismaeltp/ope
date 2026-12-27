@@ -1,3 +1,4 @@
+import { PublicationView } from "./PublicationView";
 import { useState } from "react";
 import { ArrowUpRight, BookOpen, ChevronDown, Search } from "lucide-react";
 import { blocks } from "./guides";
@@ -149,6 +150,7 @@ export function Guides() {
                     </p>
                   </div>
                 </details>
+                <PublicationView entry={entry} />
               </li>
             ))}
           </ul>

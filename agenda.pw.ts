@@ -51,12 +51,13 @@ test("biblioteca de guías por bloques", async ({ page }) => {
   await expect(page.getByRole("status")).toContainText("0 referencias");
   await page.getByText("Ver todos los bloques").click();
   await expect(page.locator("details:has(> ul)")).toHaveCount(20);
-  await expect(page.locator("li details")).toHaveCount(93);
+  await expect(page.locator("li details")).toHaveCount(186);
   await search.fill("endocarditis");
   const toggle = page
     .locator("summary")
     .filter({ hasText: "AHA 2026" })
-    .filter({ hasText: "Endocarditis" });
+    .filter({ hasText: "Endocarditis" })
+    .filter({ hasText: "Ver resumen" });
   await toggle.click();
   await expect(
     toggle.locator("..").getByText("Clave de repaso.", { exact: true }),
@@ -74,8 +75,30 @@ test("repaso sin conexión", async ({ page, context }) => {
   await context.setOffline(true);
   await page.reload();
   await page.getByRole("searchbox").fill("albuminocitologica");
-  await page.locator("li summary").click();
+  await page.locator("li summary").filter({ hasText: "Ver resumen" }).click();
   await expect(
     page.getByText(/La disociación albuminocitológica/),
   ).toBeVisible();
+});
+test("publicaciones de endocarditis y traducción separadas del resumen", async ({
+  page,
+}) => {
+  await page.goto("http://127.0.0.1:4173/ope/#/guias");
+  await page.getByRole("searchbox").fill("endocarditis");
+  const esc = page
+    .locator("li")
+    .filter({ hasText: "ESC 2023" })
+    .filter({ hasText: "Endocarditis infecciosa" });
+  await esc.getByText("Ver publicación", { exact: true }).click();
+  await expect(
+    esc.getByRole("link", { name: "Abrir en castellano" }),
+  ).toHaveAttribute("href", /secardiologia.es.*Endocarditis.pdf/);
+  const aha = page
+    .locator("li")
+    .filter({ hasText: "AHA 2026" })
+    .filter({ hasText: "Endocarditis infecciosa" });
+  await aha.getByText("Ver publicación", { exact: true }).click();
+  await expect(
+    aha.getByRole("link", { name: "Traducir página al castellano" }),
+  ).toHaveAttribute("href", /tl=es.*1466/);
 });

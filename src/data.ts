@@ -5,6 +5,7 @@ export type Task = {
   day: string;
   kind: string;
   done: boolean;
+  deleted?: boolean;
   updated: number;
   owner: string;
 };
@@ -35,7 +36,7 @@ const cloud =
 export async function sync(owner: string) {
   const client = await cloud;
   if (!client) throw new Error("Falta configurar Supabase");
-  const versions = new Map<string, number>();
+  const versions = new Map<string, Task>();
   let cursor = "";
   while (true) {
     let query = client
@@ -51,9 +52,12 @@ export async function sync(owner: string) {
     await db.transaction("rw", tasks, async () => {
       const existing = await tasks.bulkGet(data.map((row) => row.id));
       const newer = data.filter((remote, i) => {
-        versions.set(remote.id, remote.updated);
+        versions.set(remote.id, remote);
         const here = existing[i];
-        return !here || here.updated < remote.updated;
+        if (!here) return true;
+        if (remote.deleted || here.deleted)
+          return remote.deleted && !here.deleted;
+        return here.updated < remote.updated;
       });
       if (newer.length) await tasks.bulkPut(newer);
     });
@@ -62,12 +66,22 @@ export async function sync(owner: string) {
   }
   const rows = await tasks
     .where({ owner })
-    .filter((row) => row.updated > (versions.get(row.id) ?? -1))
+    .filter((row) => {
+      const remote = versions.get(row.id);
+      return (
+        !remote ||
+        (!remote.deleted && (row.deleted || row.updated > remote.updated))
+      );
+    })
     .toArray();
   for (let i = 0; i < rows.length; i += 500) {
     const { error } = await client
       .from("shared_tasks")
-      .upsert(rows.slice(i, i + 500));
+      .upsert(
+        rows
+          .slice(i, i + 500)
+          .map((row) => ({ ...row, deleted: row.deleted ?? false })),
+      );
     if (error) throw error;
   }
 }
