@@ -16,7 +16,7 @@ import {
   ChevronRight,
   ClipboardList,
 } from "lucide-react";
-import { tasks, cloud, sync } from "./data";
+import { tasks, sync } from "./data";
 import "./style.css";
 
 const sections = [
@@ -37,10 +37,9 @@ function App() {
   const Icon = current.icon;
 
   const [date, setDate] = useState(new Date());
-  const [owner, setOwner] = useState("local");
-  const email = "isma.tejeiro@gmail.com";
-  const [loginMessage, setLoginMessage] = useState("");
-  const [sending, setSending] = useState(false);
+  const owner = "shared";
+  const localCount =
+    useLiveQuery(() => tasks.where({ owner: "local" }).count(), []) ?? 0;
   const [status, setStatus] = useState("");
   const day = date.toLocaleDateString("sv-SE");
   const list =
@@ -53,22 +52,9 @@ function App() {
       [owner, day],
     ) ?? [];
   const done = list.filter((t) => t.done).length;
-  useEffect(() => {
-    cloud?.then((client) =>
-      client.auth.onAuthStateChange((_, session) => {
-        setOwner(
-          session?.user.email?.toLowerCase() === email
-            ? session.user.id
-            : "local",
-        );
-      }),
-    );
-  }, []);
   async function refresh() {
-    if (owner === "local") return;
     try {
       setStatus("Sincronizando…");
-      await tasks.where({ owner: "local" }).modify({ owner });
       await sync(owner);
       setStatus("Sincronizado");
     } catch {
@@ -78,7 +64,6 @@ function App() {
   useEffect(() => {
     setStatus("");
     void refresh();
-    if (owner === "local") return;
     const visibleRefresh = () => {
       if (!document.hidden) void refresh();
     };
@@ -198,6 +183,10 @@ function App() {
             <ChevronRight />
           </button>
         </div>
+        <p className="mb-3 text-sm text-slate-600">
+          Agenda pública · Cualquiera puede ver, añadir y marcar actividades.
+          Evita datos personales.
+        </p>
         <form
           className="flex flex-wrap gap-2"
           onSubmit={async (e) => {
@@ -221,6 +210,7 @@ function App() {
           <input
             className="grow w-full sm:w-auto"
             name="activity"
+            maxLength={500}
             placeholder="¿Qué vas a estudiar?"
             required
           />
@@ -264,53 +254,26 @@ function App() {
         ))}
       </div>
       <footer className="mt-8 text-sm text-slate-600">
-        {owner === "local" ? "Datos guardados solo en este navegador" : status}
-        {owner !== "local" && (
-          <div>
-            <p>{email}</p>
-            <button className="block mt-3 underline" onClick={refresh}>
-              Sincronizar ahora
-            </button>
-          </div>
-        )}
-        {cloud && (
+        <p aria-live="polite">{status}</p>
+        <button className="mt-3 underline" onClick={refresh}>
+          Sincronizar ahora
+        </button>
+        {localCount > 0 && (
           <button
             className="block mt-3 underline"
             onClick={async () => {
-              const client = await cloud;
-              if (owner !== "local") {
-                setLoginMessage("");
-                await client?.auth.signOut({ scope: "local" });
+              if (
+                !confirm(
+                  "¿Publicar todas las actividades de este navegador? Cualquiera podrá leerlas.",
+                )
+              )
                 return;
-              }
-              setSending(true);
-              try {
-                const result = await client?.auth.signInWithOtp({
-                  email,
-                  options: { emailRedirectTo: location.origin + "/ope/" },
-                });
-                setLoginMessage(
-                  result?.error?.message ??
-                    "Abre el enlace de tu correo en este navegador para activar la sincronización.",
-                );
-              } finally {
-                setSending(false);
-              }
+              await tasks.where({ owner: "local" }).modify({ owner });
+              await refresh();
             }}
-            disabled={sending}
           >
-            {owner === "local"
-              ? sending
-                ? "Enviando…"
-                : "Enviar enlace a mi correo"
-              : "Cerrar sesión en este dispositivo"}
+            Publicar actividades locales ({localCount})
           </button>
-        )}
-        {owner === "local" && (
-          <p aria-live="polite">
-            {loginMessage ||
-              "Al verificar tu cuenta se sincronizarán también las actividades locales."}
-          </p>
         )}
       </footer>
     </main>

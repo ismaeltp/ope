@@ -19,23 +19,27 @@ const url = configuredUrl || "https://dvektrgbzwdaisayiede.supabase.co";
 const key = configuredUrl
   ? configuredKey
   : "sb_publishable_kO9gMTgTA8bunvchGZXq3A_PRTvUwLF";
-export const cloud =
+const cloud =
   url && key
     ? import("@supabase/supabase-js").then(({ createClient }) =>
         createClient(url, key, {
-          auth: { persistSession: true, autoRefreshToken: true },
+          auth: {
+            persistSession: false,
+            autoRefreshToken: false,
+            detectSessionInUrl: false,
+          },
         }),
       )
     : null;
 
 export async function sync(owner: string) {
   const client = await cloud;
-  if (!client || owner === "local") return;
+  if (!client) throw new Error("Falta configurar Supabase");
   const versions = new Map<string, number>();
   let cursor = "";
   while (true) {
     let query = client
-      .from("tasks")
+      .from("shared_tasks")
       .select("*")
       .eq("owner", owner)
       .order("id")
@@ -61,7 +65,9 @@ export async function sync(owner: string) {
     .filter((row) => row.updated > (versions.get(row.id) ?? -1))
     .toArray();
   for (let i = 0; i < rows.length; i += 500) {
-    const { error } = await client.from("tasks").upsert(rows.slice(i, i + 500));
+    const { error } = await client
+      .from("shared_tasks")
+      .upsert(rows.slice(i, i + 500));
     if (error) throw error;
   }
 }

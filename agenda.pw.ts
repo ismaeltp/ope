@@ -1,11 +1,14 @@
 import { test, expect } from "@playwright/test";
 test("agenda sin conexión", async ({ page, context }) => {
+  await page.route("**/rest/v1/shared_tasks**", (route) =>
+    route.fulfill({ json: [] }),
+  );
   await page.goto("http://127.0.0.1:4173/ope/");
   await page.evaluate(async () => {
     await navigator.serviceWorker.ready;
   });
   await page.getByPlaceholder("¿Qué vas a estudiar?").fill("Ventilación");
-  await page.getByText("Añadir").click();
+  await page.getByRole("button", { name: "Añadir" }).click();
   await page.getByText("Ventilación").click();
   await expect(page.getByText("100%")).toBeVisible();
   await context.setOffline(true);
