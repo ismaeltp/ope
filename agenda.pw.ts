@@ -14,3 +14,19 @@ test("agenda sin conexión", async ({ page, context }) => {
   await page.getByLabel("Siguiente").click();
   await expect(page.getByText("Sin actividades para este día")).toBeVisible();
 });
+test("navegación móvil entre apartados", async ({ page }) => {
+  await page.goto("http://127.0.0.1:4173/ope/");
+  for (const name of [
+    "Test de temario común",
+    "Resúmenes de temario común",
+    "Guías",
+  ]) {
+    await page.getByRole("link", { name }).click();
+    await expect(page.getByRole("heading", { name })).toBeVisible();
+    await expect(page.locator('[aria-current="page"]')).toHaveText(name);
+  }
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Guías" })).toBeVisible();
+  await page.getByRole("link", { name: "Agenda" }).click();
+  await expect(page.getByText("Mi jornada")).toBeVisible();
+});
