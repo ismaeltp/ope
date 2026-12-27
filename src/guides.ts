@@ -49,6 +49,11 @@ export const blocks = [
         url: "https://www.escardio.org/Guidelines/Clinical-Practice-Guidelines/all-esc-practice-guidelines/valvular-heart-disease/",
       },
       {
+        title: "Endocarditis infecciosa: diagnóstico, antibioterapia y manejo",
+        source: "Declaración científica AHA 2026",
+        url: "https://professional.heart.org/en/science-news/infective-endocarditis-diagnosis-antibiotic-therapy-and-management",
+      },
+      {
         title: "Endocarditis infecciosa",
         source: "ESC 2023",
         url: "https://www.escardio.org/guidelines/clinical-practice-guidelines/all-esc-practice-guidelines/endocarditis",
