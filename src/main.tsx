@@ -1,3 +1,4 @@
+import { CommonTopics } from "./CommonTopicsView";
 import { Guides } from "./GuidesView";
 import { progress } from "./progress";
 import { useEffect, useState } from "react";
@@ -37,9 +38,9 @@ function App() {
 
   const [date, setDate] = useState(new Date());
   const [owner, setOwner] = useState("local");
-  const [email, setEmail] = useState("");
-  const localCount =
-    useLiveQuery(() => tasks.where({ owner: "local" }).count(), []) ?? 0;
+  const email = "isma.tejeiro@gmail.com";
+  const [loginMessage, setLoginMessage] = useState("");
+  const [sending, setSending] = useState(false);
   const [status, setStatus] = useState("");
   const day = date.toLocaleDateString("sv-SE");
   const list =
@@ -55,8 +56,11 @@ function App() {
   useEffect(() => {
     cloud?.then((client) =>
       client.auth.onAuthStateChange((_, session) => {
-        setOwner(session?.user.id ?? "local");
-        setEmail(session?.user.email ?? "");
+        setOwner(
+          session?.user.email?.toLowerCase() === email
+            ? session.user.id
+            : "local",
+        );
       }),
     );
   }, []);
@@ -64,6 +68,7 @@ function App() {
     if (owner === "local") return;
     try {
       setStatus("Sincronizando…");
+      await tasks.where({ owner: "local" }).modify({ owner });
       await sync(owner);
       setStatus("Sincronizado");
     } catch {
@@ -73,9 +78,17 @@ function App() {
   useEffect(() => {
     setStatus("");
     void refresh();
+    if (owner === "local") return;
+    const visibleRefresh = () => {
+      if (!document.hidden) void refresh();
+    };
+    const timer = window.setInterval(visibleRefresh, 30000);
+    document.addEventListener("visibilitychange", visibleRefresh);
     window.addEventListener("online", refresh);
     window.addEventListener("focus", refresh);
     return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", visibleRefresh);
       window.removeEventListener("online", refresh);
       window.removeEventListener("focus", refresh);
     };
@@ -104,6 +117,8 @@ function App() {
       </nav>
       {current.id === "guias" ? (
         <Guides />
+      ) : current.id === "resumenes" ? (
+        <CommonTopics />
       ) : (
         current.id !== "agenda" && (
           <section
@@ -253,27 +268,6 @@ function App() {
         {owner !== "local" && (
           <div>
             <p>{email}</p>
-            {localCount > 0 && (
-              <button
-                className="mt-3 underline"
-                onClick={async () => {
-                  if (
-                    !window.confirm(
-                      `¿Mover todas las actividades locales de este navegador a ${email}? Dejarán de aparecer en modo local y se sincronizarán al tener conexión.`,
-                    )
-                  )
-                    return;
-                  try {
-                    await tasks.where({ owner: "local" }).modify({ owner });
-                    await refresh();
-                  } catch {
-                    setStatus("No se pudieron mover las actividades locales");
-                  }
-                }}
-              >
-                Importar actividades locales ({localCount})
-              </button>
-            )}
             <button className="block mt-3 underline" onClick={refresh}>
               Sincronizar ahora
             </button>
@@ -281,27 +275,42 @@ function App() {
         )}
         {cloud && (
           <button
-            className="mt-3"
+            className="block mt-3 underline"
             onClick={async () => {
               const client = await cloud;
               if (owner !== "local") {
-                await client?.auth.signOut();
+                setLoginMessage("");
+                await client?.auth.signOut({ scope: "local" });
                 return;
               }
-              const email = prompt(
-                "Correo para acceder a tu agenda sincronizada. Podrás importar tus actividades locales al entrar.",
-              );
-              if (email) {
+              setSending(true);
+              try {
                 const result = await client?.auth.signInWithOtp({
                   email,
                   options: { emailRedirectTo: location.origin + "/ope/" },
                 });
-                alert(result?.error?.message ?? "Revisa tu correo");
+                setLoginMessage(
+                  result?.error?.message ??
+                    "Abre el enlace de tu correo en este navegador para activar la sincronización.",
+                );
+              } finally {
+                setSending(false);
               }
             }}
+            disabled={sending}
           >
-            {owner === "local" ? "Acceder por correo" : "Cerrar sesión"}
+            {owner === "local"
+              ? sending
+                ? "Enviando…"
+                : "Enviar enlace a mi correo"
+              : "Cerrar sesión en este dispositivo"}
           </button>
+        )}
+        {owner === "local" && (
+          <p aria-live="polite">
+            {loginMessage ||
+              "Al verificar tu cuenta se sincronizarán también las actividades locales."}
+          </p>
         )}
       </footer>
     </main>

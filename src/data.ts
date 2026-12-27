@@ -22,28 +22,46 @@ const key = configuredUrl
 export const cloud =
   url && key
     ? import("@supabase/supabase-js").then(({ createClient }) =>
-        createClient(url, key),
+        createClient(url, key, {
+          auth: { persistSession: true, autoRefreshToken: true },
+        }),
       )
     : null;
 
 export async function sync(owner: string) {
   const client = await cloud;
   if (!client || owner === "local") return;
-  const { data, error } = await client
-    .from("tasks")
-    .select("*")
-    .eq("owner", owner)
-    .order("id");
-  if (error) throw error;
-  await db.transaction("rw", tasks, async () => {
-    for (const remote of data) {
-      const here = await tasks.get(remote.id);
-      if (!here || here.updated < remote.updated) await tasks.put(remote);
-    }
-  });
-  const rows = await tasks.where({ owner }).toArray();
-  if (rows.length) {
-    const { error } = await client.from("tasks").upsert(rows);
+  const versions = new Map<string, number>();
+  let cursor = "";
+  while (true) {
+    let query = client
+      .from("tasks")
+      .select("*")
+      .eq("owner", owner)
+      .order("id")
+      .limit(500);
+    if (cursor) query = query.gt("id", cursor);
+    const { data, error } = await query;
+    if (error) throw error;
+    if (!data.length) break;
+    await db.transaction("rw", tasks, async () => {
+      const existing = await tasks.bulkGet(data.map((row) => row.id));
+      const newer = data.filter((remote, i) => {
+        versions.set(remote.id, remote.updated);
+        const here = existing[i];
+        return !here || here.updated < remote.updated;
+      });
+      if (newer.length) await tasks.bulkPut(newer);
+    });
+    cursor = data[data.length - 1].id;
+    if (data.length < 500) break;
+  }
+  const rows = await tasks
+    .where({ owner })
+    .filter((row) => row.updated > (versions.get(row.id) ?? -1))
+    .toArray();
+  for (let i = 0; i < rows.length; i += 500) {
+    const { error } = await client.from("tasks").upsert(rows.slice(i, i + 500));
     if (error) throw error;
   }
 }
